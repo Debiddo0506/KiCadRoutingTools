@@ -11367,6 +11367,13 @@ For differential pair routing, use route_diff.py:
     from fab_tiers import (add_fab_tier_args, fab_tier_from_args, set_default_fab_tier,
                            enforce_fab_floors, count_copper_layers_in_file)
     add_fab_tier_args(parser)
+    parser.add_argument(
+        "--strict-outcome",
+        action="store_true",
+        help="Exit non-zero when nets ship broken (4) or the improvement gate "
+             "reverted the output to the input board (5), outranking "
+             "--strict-sizes (3).",
+    )
     if '--capabilities' in sys.argv[1:]:
         # Answered BEFORE parse_args, and before any board is touched:
         # `input_file` is a required positional, and "is this the engine I
@@ -12141,12 +12148,28 @@ For differential pair routing, use route_diff.py:
                         "`kicad-cli pcb drc --refill-zones`)")
         except Exception as _e:
             print(f"  (--write-fill skipped: {_e})")
+    # #2064: --strict-outcome turns broken shipped nets (exit 4) or an
+    # improvement-gate revert to the input board (exit 5) into a non-zero
+    # exit so a set -e chain stops. Between the two, revert wins (5), and both
+    # outrank --strict-sizes (3) via finish_design_rules(..., rc).
+    _rc2064 = 0
+    if getattr(args, 'strict_outcome', False):
+        if _gate_reverted:
+            _rc2064 = 5
+            print("  --strict-outcome: improvement gate rejected the run "
+                  "and reverted the output to the input board")
+        else:
+            _n_broken = int((_FINAL_REGRADE[0] or {}).get('failed') or 0)
+            if _n_broken > 0:
+                _rc2064 = 4
+                print(f"  --strict-outcome: {_n_broken} net(s) ship broken "
+                      "(Ships broken)")
     # #857: --strict-sizes turns any delivery below a requested size, or any
     # fab-tier escalation, into a non-zero exit so a harness needs no grep.
     # The shared helper every routing CLI ends with; batch_route already
     # printed the Design rules line, so only the exit is decided here.
     from fab_tiers import finish_design_rules
-    _rc857 = finish_design_rules(args, 0, print_line=False)
+    _rc857 = finish_design_rules(args, _rc2064, print_line=False)
     if _rc857:
         sys.exit(_rc857)
 

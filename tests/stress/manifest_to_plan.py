@@ -534,10 +534,10 @@ IGNORE_FLAGS = {'--output', '--summary-json', '--schematic-dir', '--report',
                 # #856: deprecated no-op (routing steps no longer touch DRC
                 # severities; the control it drove is gone).
                 '--keep-thermal',
-                # #857: a HARNESS exit-code flag (non-zero when anything was
-                # delivered below its requested size); changes no copper, and
-                # the GUI's results panel is its equivalent.
-                '--strict-sizes'}
+                # #857 / #2064: HARNESS exit-code flags (non-zero on size
+                # narrowing, broken nets or gate revert); change no copper,
+                # and the GUI's results panel is their equivalent.
+                '--strict-sizes', '--strict-outcome'}
 
 # Per-tool flag renames: bga_fanout calls the trace width --width (routed to the
 # Basic-tab track_width, which BGA fanout reads). qfn_fanout also uses --width
